@@ -5,19 +5,87 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>𓊈𝖁𓊉 FWGAMESYTXMD Control Panel</title>
   <style>
-    :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --accent: #238636; --danger: #da3633; --text: #c9d1d9; }
-    body { font-family: monospace; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
-    .container { max-width: 800px; margin: auto; }
-    h1 { color: #58a6ff; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 16px; }
-    input, select, button { font-family: monospace; padding: 8px 12px; border-radius: 4px; border: 1px solid var(--border); background: #010409; color: var(--text); }
-    button { background: var(--accent); color: #fff; border: none; cursor: pointer; font-weight: bold; }
-    button:hover { opacity: 0.9; }
-    button.danger { background: var(--danger); }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-    .code-box { font-size: 1.5rem; letter-spacing: 3px; color: #3fb950; margin-top: 10px; font-weight: bold; }
-    .session-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid var(--border); }
-    #logs { background: #010409; padding: 10px; height: 200px; overflow-y: auto; font-size: 0.85rem; border: 1px solid var(--border); white-space: pre-wrap; }
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --accent: #238636;
+      --danger: #da3633;
+      --text: #c9d1d9;
+    }
+    body {
+      font-family: monospace;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 800px;
+      margin: auto;
+    }
+    h1 {
+      color: #58a6ff;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    input, select, button {
+      font-family: monospace;
+      padding: 8px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #010409;
+      color: var(--text);
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    button.danger {
+      background: var(--danger);
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .code-box {
+      font-size: 1.5rem;
+      letter-spacing: 3px;
+      color: #3fb950;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+    .session-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    #logs {
+      background: #010409;
+      padding: 10px;
+      height: 200px;
+      overflow-y: auto;
+      font-size: 0.85rem;
+      border: 1px solid var(--border);
+      white-space: pre-wrap;
+    }
   </style>
 </head>
 <body>
@@ -27,7 +95,7 @@
     <div class="card">
       <strong>Backend Server URL</strong>
       <div class="row">
-        <input type="text" id="apiUrl" placeholder="http://localhost:3000 or https://your-bot.onrender.com" style="flex:1" />
+        <input type="text" id="apiUrl" placeholder="https://regent-c8.onrender.com" style="flex:1" />
         <button onclick="saveApi()">Connect</button>
       </div>
     </div>
@@ -70,16 +138,19 @@
   </div>
 
   <script>
+    const DEFAULT_API = "https://regent-c8.onrender.com";
     const apiInput = document.getElementById("apiUrl");
-    apiInput.value = localStorage.getItem("fw_api") || "http://localhost:3000";
+    apiInput.value = localStorage.getItem("fw_api") || DEFAULT_API;
 
     function saveApi() {
-      localStorage.setItem("fw_api", apiInput.value.replace(/\/$/, ""));
+      const cleanUrl = (apiInput.value || DEFAULT_API).trim().replace(/\/$/, "");
+      apiInput.value = cleanUrl;
+      localStorage.setItem("fw_api", cleanUrl);
       refresh();
     }
 
     function getApi() {
-      return localStorage.getItem("fw_api") || "http://localhost:3000";
+      return (localStorage.getItem("fw_api") || DEFAULT_API).replace(/\/$/, "");
     }
 
     async function pairNumber() {
@@ -95,7 +166,7 @@
           body: JSON.stringify({ number, type })
         });
         const data = await res.json();
-        resBox.textContent = data.code ? `CODE: ${data.code}` : (data.error || data.message);
+        resBox.textContent = data.code ? `CODE: ${data.code}` : (data.error || data.message || "Request sent");
         refresh();
       } catch (e) {
         resBox.textContent = "Connection error: Check Server URL";
@@ -104,7 +175,7 @@
 
     async function deleteSession(name) {
       if (!confirm(`Delete ${name}?`)) return;
-      await fetch(`${getApi()}/api/sessions/${name}`, { method: "DELETE" });
+      await fetch(`${getApi()}/api/sessions/${encodeURIComponent(name)}`, { method: "DELETE" });
       refresh();
     }
 
@@ -129,9 +200,12 @@
         const res = await fetch(`${getApi()}/api/status`);
         const data = await res.json();
 
+        const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+        const logs = Array.isArray(data.logs) ? data.logs : [];
+
         const list = document.getElementById("sessionList");
-        list.innerHTML = data.sessions.length
-          ? data.sessions.map(s => `
+        list.innerHTML = sessions.length
+          ? sessions.map(s => `
               <div class="session-item">
                 <span>${s}</span>
                 <button class="danger" onclick="deleteSession('${s}')">Delete</button>
@@ -139,7 +213,7 @@
           : "No sessions found.";
 
         const logBox = document.getElementById("logs");
-        logBox.textContent = data.logs.join("\n");
+        logBox.textContent = logs.join("\n");
         logBox.scrollTop = logBox.scrollHeight;
       } catch (e) {
         document.getElementById("sessionList").textContent = "Offline (Check Backend URL)";
@@ -150,5 +224,4 @@
     refresh();
   </script>
 </body>
-  </html>
-  
+</html>
